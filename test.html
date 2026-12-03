@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>튜너 — 피치 엔진 시험</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/test.css">
+</head>
+<body>
+  <main class="wrap">
+    <h1>피치 엔진 시험</h1>
+    <p class="lead">OscillatorNode로 정확한 주파수를 만들어 pitch-engine.js에 넣고, 검출값이 몇 센트 틀리는지 잽니다. 기준: <b>±1센트 이내</b>.</p>
+
+    <div class="controls">
+      <label>파형
+        <select id="wave">
+          <option value="sine">사인(순음)</option>
+          <option value="sawtooth">톱니(배음 많음, 실제 줄과 비슷)</option>
+          <option value="triangle">삼각</option>
+        </select>
+      </label>
+      <label>기준음 A4 <input id="a4" type="number" min="430" max="450" step="1" value="440"> Hz</label>
+      <label>샘플레이트
+        <select id="sr">
+          <option value="48000">48000</option>
+          <option value="44100">44100</option>
+        </select>
+      </label>
+    </div>
+    <div class="controls">
+      <button id="runOffline" class="btn btn-accent" type="button">빠른 시험 (오프라인)</button>
+      <button id="runLive" class="btn" type="button">실시간 시험 (AnalyserNode)</button>
+    </div>
+    <p class="note-small">빠른 시험: 소리를 미리 만들어 놓고 1/60초 간격으로 잘라 넣습니다(앱의 화면 갱신과 같은 간격).<br>
+      실시간 시험: 앱과 똑같이 AnalyserNode에서 매 프레임 꺼냅니다(마이크 자리에 오실레이터). 한 줄에 약 1.5초.</p>
+
+    <p class="summary" id="summary">시험 전</p>
+
+    <div class="scroll">
+      <table id="table">
+        <thead>
+          <tr>
+            <th>입력 Hz</th><th>모드</th><th>검출 Hz</th><th>오차¢<br><small>0.3초~끝 최대</small></th>
+            <th>음</th><th>줄</th><th>센트(줄 기준)</th><th>신뢰도</th><th>반응</th><th>소리 끊긴 뒤</th><th>결과</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <p class="note-small">· 오차¢ = 1200 × log₂(검출 ÷ 입력). 반응 = 소리가 시작된 뒤 처음 ±1센트 안에 들어온 시각.<br>
+      · 소리 끊긴 뒤 = 소리를 멈춘 뒤에도 마지막 값을 유지하고 silent 표시를 붙이는지.</p>
+    <p class="note-small"><a href="index.html">← 튜너 화면으로</a></p>
+  </main>
+
+  <script src="js/note-math.js"></script>
+  <script src="js/tunings.js"></script>
+  <script src="js/pitch-engine.js"></script>
+  <script src="js/audio-input.js"></script>
+  <script src="js/test-page.js"></script>
+</body>
+</html>

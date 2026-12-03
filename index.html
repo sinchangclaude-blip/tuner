@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B0C0E">
+  <title>튜너</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/gauge.css">
+  <link rel="stylesheet" href="css/strobe.css">
+  <link rel="stylesheet" href="css/headstock.css">
+  <link rel="stylesheet" href="css/sheets.css">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+</head>
+<body>
+  <main class="screen" id="screen" data-state="idle" data-mode="guitar">
+
+    <!-- 1. 상단 바: 입력 레벨 / 기준음 칩 / 설정 -->
+    <header class="topbar">
+      <div class="level" id="level" aria-label="입력 레벨">
+        <i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <button class="ref-chip" type="button" id="refChip">기준음 A4 <b id="refHz">440</b>Hz</button>
+      <button class="icon-btn" type="button" id="settingsBtn" aria-label="설정">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
+          <circle cx="12" cy="12" r="3.5" fill="currentColor"/>
+        </svg>
+      </button>
+    </header>
+
+    <!-- 2. 모드 탭 4개 -->
+    <nav class="tabs" id="tabs" aria-label="모드">
+      <button class="tab is-active" type="button" data-mode="guitar">기타</button>
+      <button class="tab" type="button" data-mode="bass">베이스</button>
+      <button class="tab" type="button" data-mode="strings">현악기</button>
+      <button class="tab" type="button" data-mode="chromatic">크로매틱</button>
+    </nav>
+
+    <!-- 3. 튜닝 칩 (모드마다 js가 다시 만든다) -->
+    <div class="chips" id="chips" role="radiogroup" aria-label="튜닝"></div>
+
+    <!-- 4. 음 표시부 -->
+    <section class="readout">
+      <div class="note-row">
+        <span class="note" id="noteName">—</span>
+        <span class="symbol" id="symbol"></span>
+      </div>
+      <div class="cents" id="cents">줄을 튕겨 주세요</div>
+      <div class="hz"><span>검출 <b id="hzNow">—</b>Hz</span><span>목표 <b id="hzTarget">—</b>Hz</span></div>
+    </section>
+
+    <!-- 5. 바늘 게이지 -->
+    <section class="gauge" id="gauge">
+      <div class="glow" id="glow" aria-hidden="true"></div>
+      <svg class="gauge-svg" id="gaugeSvg" viewBox="0 0 1000 520" aria-hidden="true"></svg>
+      <div class="layer band-wrap" id="bandWrap"><svg class="gauge-svg" viewBox="0 0 1000 520" aria-hidden="true"></svg></div>
+      <div class="layer needle" id="needleWrap"><svg class="gauge-svg" viewBox="0 0 1000 520" aria-hidden="true"></svg></div>
+    </section>
+
+    <!-- 5-1. 스트로브 띠 -->
+    <section class="strobe" id="strobe" aria-hidden="true">
+      <div class="strobe-track" id="strobeTrack"></div>
+      <div class="strobe-lit"></div>
+    </section>
+
+    <!-- 6. 헤드 일러스트 (크로매틱에서는 숨김) -->
+    <section class="head" id="head">
+      <svg class="head-svg" id="headSvg" viewBox="0 1630 1080 540" aria-label="헤드. 페그를 누르면 그 줄로 고정"></svg>
+    </section>
+
+    <!-- 7. 하단 조작줄 -->
+    <footer class="controls">
+      <button class="btn" type="button" id="autoBtn">자동</button>
+      <button class="btn btn-accent" type="button" id="refBtn">▶ 기준음</button>
+    </footer>
+
+    <!-- 개발자 패널: 설정 > 개발자 모드를 켜야 보인다 -->
+    <aside class="dev" id="dev" hidden aria-label="개발자 패널">
+      <div class="dev-row">
+        <strong>개발자</strong>
+        <div class="seg" role="radiogroup" aria-label="입력">
+          <button type="button" class="seg-btn is-active" data-input="mic">마이크</button>
+          <button type="button" class="seg-btn" data-input="slider">슬라이더</button>
+        </div>
+        <span class="fps" id="fps">— fps</span>
+      </div>
+      <div class="dev-line" id="devLine">엔진: 대기</div>
+      <div id="sliderBox" hidden>
+        <div class="dev-row"><span>가짜 센트</span><output id="devValue">−12.0¢</output>
+          <label class="jitter"><input type="checkbox" id="jitter"> 떨림</label></div>
+        <input type="range" id="devSlider" min="-50" max="50" step="0.1" value="-12" aria-label="가짜 센트값">
+        <div class="dev-row">
+          <button class="btn-sm" type="button" data-set="-20">−20</button>
+          <button class="btn-sm" type="button" data-set="-2">−2</button>
+          <button class="btn-sm" type="button" data-set="0">0</button>
+          <button class="btn-sm" type="button" data-set="2">+2</button>
+          <button class="btn-sm" type="button" data-set="20">+20</button>
+        </div>
+      </div>
+      <div class="dev-row">
+        <button class="btn-sm wide" type="button" id="copyLog">기록 복사</button>
+        <span id="copyMsg"></span>
+      </div>
+    </aside>
+  </main>
+
+  <!-- S0 시작 화면 (S5 오류 안내도 같은 자리) -->
+  <div class="overlay" id="startOverlay">
+    <div class="start-card">
+      <h1>튜너</h1>
+      <p class="sub">기타 · 베이스 · 현악기 · 크로매틱</p>
+      <p class="last" id="lastUsed" hidden></p>
+      <button class="btn btn-accent btn-big" type="button" id="startBtn">튜너 시작</button>
+      <p class="fine">마이크 권한을 요청합니다.<br>소리는 기기 안에서만 분석하며 저장·전송하지 않습니다.</p>
+      <p class="error" id="startError" hidden></p>
+      <p class="fine" id="installHint" hidden>Chrome 메뉴(⋮) → <b>홈 화면에 추가</b>로 설치하면 인터넷 없이도 쓸 수 있습니다.</p>
+      <button class="link-btn" type="button" id="noMicBtn">마이크 없이 둘러보기</button>
+    </div>
+  </div>
+
+  <!-- S4 설정 시트 -->
+  <div class="sheet-back" id="sheetBack" hidden></div>
+  <section class="sheet" id="sheet" hidden aria-label="설정">
+    <div class="sheet-head">
+      <h2>설정</h2>
+      <button class="icon-btn" type="button" id="sheetClose" aria-label="닫기">✕</button>
+    </div>
+    <div class="set-row">
+      <span>기준음 A4</span>
+      <div class="stepper">
+        <button type="button" class="btn-sm" id="a4Minus" aria-label="1Hz 내리기">−</button>
+        <output id="a4Value">440</output><span class="unit">Hz</span>
+        <button type="button" class="btn-sm" id="a4Plus" aria-label="1Hz 올리기">+</button>
+      </div>
+    </div>
+    <div class="set-row quick">
+      <button type="button" class="btn-sm" data-a4="440">440</button>
+      <button type="button" class="btn-sm" data-a4="442">442</button>
+    </div>
+    <label class="set-row"><span>맞으면 진동</span><input type="checkbox" class="switch" id="vibrateToggle" checked></label>
+    <label class="set-row"><span>개발자 모드<small>입력 슬라이더·엔진 값·기록 복사</small></span><input type="checkbox" class="switch" id="devToggle"></label>
+  </section>
+
+  <script src="js/note-math.js"></script>
+  <script src="js/tunings.js"></script>
+  <script src="js/pitch-engine.js"></script>
+  <script src="js/audio-input.js"></script>
+  <script src="js/device.js"></script>
+  <script src="js/tune-judge.js"></script>
+  <script src="js/ui-gauge.js"></script>
+  <script src="js/ui-strobe.js"></script>
+  <script src="js/ui-headstock.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
