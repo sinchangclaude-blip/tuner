@@ -16,5 +16,20 @@
 
   --radius: 16px;
   --font-ui: "Pretendard", system-ui, -apple-system, "Noto Sans KR", sans-serif;
-  --font-num: "JetBrains Mono", "IBM Plex Mono", ui-monospace, "Roboto Mono", monospace;
+  /* 숫자·음이름: Manrope(둥글고 단정한 기하학 글꼴). tabular-nums로 숫자 폭을 같게 써서 값이 바뀌어도 흔들리지 않음 */
+  --font-num: "Manrope", "Pretendard", system-ui, sans-serif;
+}
+
+/* 글꼴 파일은 fonts/ 안에 넣어 두어 인터넷이 없어도 같은 모양으로 보인다(오프라인) */
+@font-face {
+  font-family: "Pretendard";
+  src: url("../fonts/Pretendard-subset.woff2") format("woff2");
+  font-weight: 100 900;   /* 가변 글꼴: 한 파일로 모든 굵기 */
+  font-display: swap;
+}
+@font-face {
+  font-family: "Manrope";
+  src: url("../fonts/Manrope-Variable-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
 }

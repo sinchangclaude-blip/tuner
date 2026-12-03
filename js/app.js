@@ -39,6 +39,8 @@
   const gauge = new Tuner.Gauge($("gaugeSvg"), $("glow"), $("needleWrap"), $("bandWrap"));
   const strobe = new Tuner.Strobe($("strobeTrack"));
   const head = new Tuner.Headstock($("headSvg"), onPegTap);
+  const wheel = new Tuner.NoteWheel($("wheelSvg"), $("wheelNeedle"), $("wheelGlow"));
+  const keys = new Tuner.Keyboard($("keysWhite"), $("keysBlack"), $("keyMark"));
   let engine = null;                                // 마이크가 켜지면 만든다(샘플레이트를 알아야 해서)
 
   const modeDef = () => MODES[settings.mode];
@@ -263,12 +265,32 @@
     if (m) { const sm = document.createElement("small"); sm.textContent = m[2]; el.appendChild(sm); }
   }
   function setMessage(msg) {                       // 센트 자리에 안내 문구
-    setText("cents", msg);
+    if (lastText.cents === msg) return;
+    lastText.cents = msg;
+    $("cents").textContent = msg;
     $("cents").classList.toggle("is-msg", true);
   }
-  function setCents(c) {
-    setText("cents", fmt(Math.round(c), 0) + "¢");
-    $("cents").classList.toggle("is-msg", false);
+  // 센트 표시: 높으면 "+8", 낮으면 "−12", 맞으면 "0". 뒤에 작은 ¢
+  // (♯·♭은 'E♭'처럼 음이름으로 읽혀 헷갈리므로, 높낮이는 화살표와 +/−로만 보여 준다)
+  function setCents(c, tuned) {
+    const n = tuned ? 0 : Math.round(c);
+    const text = n === 0 ? "0" : fmt(n, 0);
+    if (lastText.cents === text) return;
+    lastText.cents = text;
+    const el = $("cents");
+    el.textContent = text;
+    const u = document.createElement("span"); u.className = "u"; u.textContent = "¢";
+    el.appendChild(u);
+    el.classList.remove("is-msg");
+  }
+  // 아래 한 줄 안내: 무엇을 하면 되는지 말로 알려 준다
+  function hintFor(s) {
+    const strung = settings.mode !== "chromatic";
+    if (s === "sharp") return strung ? "높음 · 줄을 조금 풀어 주세요" : "높음";
+    if (s === "flat") return strung ? "낮음 · 줄을 조금 조여 주세요" : "낮음";
+    if (s === "near") return "거의 맞음 · 그대로 두세요";
+    if (s === "tuned") return "맞음";
+    return "";
   }
 
   // ────────────────────────────────────────
@@ -327,6 +349,11 @@
     const needleCents = view.kind === "sound" ? view.cents : view.kind === "out" ? Math.sign(view.cents) * 50 : 0;
     gauge.update(needleCents, dt, j, view.kind === "quiet" || view.kind === "idle");
     strobe.update(view.kind === "sound" ? view.cents : 0, dt, j.tuned);
+    if (settings.mode === "chromatic") {
+      // 원판: 소리가 있으면 그 음의 위치로, 없으면 그 자리에서 천천히 멈춤
+      wheel.update(view.kind === "sound" || view.kind === "out" ? view.midi : null, dt, j);
+      keys.show(view.kind === "idle" ? null : view.midi === undefined ? null : view.midi);
+    }
 
     // 4) 상태(색·흐림)
     const s = view.kind === "sound"
@@ -377,7 +404,7 @@
     const strs = strings();
     if (!strs) {                                   // 크로매틱: A4 기준으로 보여 줌
       const target = NoteMath.midiToHz(69, settings.a4);
-      return { kind: "sound", cents: c, note: "A4", hz: NoteMath.shiftByCents(target, c), target };
+      return { kind: "sound", cents: c, note: "A4", hz: NoteMath.shiftByCents(target, c), target, midi: 69 + c / 100 };
     }
     const sel = state.sel === null ? 0 : state.sel;
     const st = strs[sel];
@@ -390,7 +417,10 @@
     if (!r) return { kind: "idle" };
     const note = r.string ? r.string.name : `${r.note.replace("#", "♯")}${r.octave}`;
     const target = r.string ? r.string.targetHz : NoteMath.midiToHz(r.midi, settings.a4);
-    const base = { cents: r.cents, note, hz: r.freq, target, sel: r.string ? r.string.index : undefined };
+    const base = {
+      cents: r.cents, note, hz: r.freq, target, sel: r.string ? r.string.index : undefined,
+      midi: NoteMath.hzToMidi(r.freq, settings.a4)  // 소수점까지의 음 번호(원판·건반용)
+    };
     if (r.silent) return Object.assign(base, { kind: "quiet", silentSec: r.silentSec });
     if (r.outOfRange) return Object.assign(base, { kind: "out" });
     return Object.assign(base, { kind: "sound" });
@@ -400,20 +430,23 @@
     const pluckMsg = settings.mode === "strings" ? "줄을 켜 주세요" : "줄을 튕겨 주세요";
     if (view.kind === "idle" || (view.kind === "quiet" && view.silentSec >= 1)) {
       // 소리가 1초 넘게 없으면 "—" (SPEC 3.9)
-      setNote("—"); setText("symbol", ""); setMessage(pluckMsg);
+      setNote("—"); setMessage(pluckMsg); setText("hint", "");
       setText("hzNow", "—");
       setText("hzTarget", view.target ? view.target.toFixed(2) : "—");
+      setText("wheelHz", "—");
+      if (view.kind === "idle") wheel.clearActive();
       return;
     }
     if (view.kind === "out") {
-      setNote(view.note); setText("symbol", "!"); setMessage("범위 밖");
+      setNote(view.note); setMessage("범위 밖"); setText("hint", "튜닝 범위를 벗어난 소리예요");
     } else {
       setNote(view.note);
-      setText("symbol", s === "tuned" ? "✓" : s === "flat" ? "♭" : s === "sharp" ? "♯" : "");
-      setCents(view.cents);
+      setCents(view.cents, s === "tuned");
+      setText("hint", hintFor(s));
     }
     setText("hzNow", view.hz.toFixed(1));
     setText("hzTarget", view.target.toFixed(2));
+    if (settings.mode === "chromatic") setText("wheelHz", view.hz.toFixed(1));
   }
 
   // ────────────────────────────────────────

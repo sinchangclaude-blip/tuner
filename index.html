@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="css/strobe.css">
   <link rel="stylesheet" href="css/headstock.css">
   <link rel="stylesheet" href="css/sheets.css">
+  <link rel="stylesheet" href="css/wheel.css">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -45,11 +46,17 @@
 
     <!-- 4. 음 표시부 -->
     <section class="readout">
-      <div class="note-row">
-        <span class="note" id="noteName">—</span>
-        <span class="symbol" id="symbol"></span>
+      <div class="note-row"><span class="note" id="noteName">—</span></div>
+      <div class="tune-row">
+        <!-- 높낮이 표시: ▲ 높음 / ▼ 낮음 / ✓ 맞음 (세 그림을 겹쳐 두고 opacity로 하나만 보임) -->
+        <span class="dir" aria-hidden="true">
+          <svg class="d-up" viewBox="0 0 30 30"><path d="M15 5L27 24H3Z"/></svg>
+          <svg class="d-down" viewBox="0 0 30 30"><path d="M15 25L3 6H27Z"/></svg>
+          <svg class="d-check" viewBox="0 0 30 30"><path d="M6 15.5l6 6L24.5 9"/></svg>
+        </span>
+        <span class="cents" id="cents">줄을 튕겨 주세요</span>
       </div>
-      <div class="cents" id="cents">줄을 튕겨 주세요</div>
+      <div class="hint" id="hint"></div>
       <div class="hz"><span>검출 <b id="hzNow">—</b>Hz</span><span>목표 <b id="hzTarget">—</b>Hz</span></div>
     </section>
 
@@ -65,6 +72,23 @@
     <section class="strobe" id="strobe" aria-hidden="true">
       <div class="strobe-track" id="strobeTrack"></div>
       <div class="strobe-lit"></div>
+    </section>
+
+    <!-- 5-2. 크로매틱 전용: 12음 원판 (바늘이 들어오는 음의 위치를 가리킴) -->
+    <section class="wheel" id="wheel">
+      <div class="wheel-box">
+        <div class="glow wheel-glow" id="wheelGlow" aria-hidden="true"></div>
+        <svg class="wheel-svg" id="wheelSvg" viewBox="0 0 400 400" aria-hidden="true"></svg>
+        <div class="layer wheel-needle" id="wheelNeedle"><svg viewBox="0 0 400 400" aria-hidden="true"></svg></div>
+        <div class="wheel-center"><b id="wheelHz">—</b><span>Hz</span></div>
+      </div>
+    </section>
+
+    <!-- 5-3. 크로매틱 전용: 88건반 (지금 음 위치에 점) -->
+    <section class="keys" id="keys" aria-hidden="true">
+      <div class="keys-white" id="keysWhite"></div>
+      <div class="keys-black" id="keysBlack"></div>
+      <div class="key-mark" id="keyMark"><i></i></div>
     </section>
 
     <!-- 6. 헤드 일러스트 (크로매틱에서는 숨김) -->
@@ -154,6 +178,7 @@
   <script src="js/ui-gauge.js"></script>
   <script src="js/ui-strobe.js"></script>
   <script src="js/ui-headstock.js"></script>
+  <script src="js/ui-wheel.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

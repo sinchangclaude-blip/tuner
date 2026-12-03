@@ -1,46 +1,66 @@
 /* 화면 배치와 공통 버튼 */
 * { box-sizing: border-box; margin: 0; }
-html, body { height: 100%; background: var(--bg); color: var(--text); }
+html { height: 100%; background: var(--bg); }
 body {
+  min-height: 100%;
+  color: var(--text);
   font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
+  /* 배경: 위쪽에서 은은한 황동빛이 비치고, 가장자리로 갈수록 어두워지는 무광 패널 느낌.
+     한 번만 그려지는 정지 그림이라 성능에 영향 없음 */
+  background:
+    radial-gradient(120% 55% at 50% -8%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 62%),
+    radial-gradient(90% 60% at 50% 115%, color-mix(in srgb, var(--surface) 90%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 55%, var(--bg)) 0%, var(--bg) 46%, var(--bg) 100%);
+  background-attachment: fixed;
 }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 
-/* 세로 한 줄로 쌓는 화면. 헤드 영역(.head)이 남는 높이를 차지한다. */
+/* 패널 공통 질감: 위쪽 가장자리에 얇은 빛 + 아주 옅은 위→아래 그라디언트(금속판 느낌) */
+.panel, .tabs, .chip, .btn, .ref-chip, .dev, .strobe {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--text) 6%, transparent), transparent 55%),
+    var(--surface);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 9%, transparent),
+              0 6px 18px -10px color-mix(in srgb, var(--bg) 90%, transparent);
+}
+
+/* 세로 한 줄로 쌓는 화면 */
 .screen {
   display: flex; flex-direction: column;
   max-width: 480px; min-height: 100dvh; margin: 0 auto;
-  padding: max(8px, env(safe-area-inset-top)) 16px max(8px, env(safe-area-inset-bottom));
-  gap: 6px;
+  padding: max(8px, env(safe-area-inset-top)) 16px max(10px, env(safe-area-inset-bottom));
+  gap: 8px;
   overflow-x: clip;   /* 빛 효과가 화면 밖으로 넘쳐도 가로 스크롤이 생기지 않게 */
 }
 
 /* 1. 상단 바 */
 .topbar { display: flex; align-items: center; justify-content: space-between; height: 48px; }
 .level { display: flex; align-items: flex-end; gap: 3px; height: 20px; width: 56px; }
-.level i { width: 6px; border-radius: 2px; background: var(--in-tune); }
+.level i { width: 6px; border-radius: 2px; background: var(--in-tune); opacity: .2; transition: opacity 120ms; }
 .level i:nth-child(1) { height: 30%; } .level i:nth-child(2) { height: 45%; }
-.level i:nth-child(3) { height: 60%; } .level i:nth-child(4) { height: 80%; opacity: .25; }
-.level i:nth-child(5) { height: 100%; opacity: .25; }
+.level i:nth-child(3) { height: 60%; } .level i:nth-child(4) { height: 80%; }
+.level i:nth-child(5) { height: 100%; }
 .ref-chip {
   height: 40px; padding: 0 18px; border-radius: 20px;
-  background: var(--surface); border: 1px solid var(--line); font-size: 15px;
+  border: 1px solid var(--line); font-size: 15px; letter-spacing: -.2px;
 }
-.ref-chip b { font-family: var(--font-num); font-weight: 600; }
+.ref-chip b { font-family: var(--font-num); font-weight: 700; }
 .icon-btn { width: 48px; height: 48px; display: grid; place-items: center; color: var(--text-dim); }
 
 /* 2. 모드 탭 */
 .tabs {
   display: grid; grid-template-columns: repeat(4, 1fr);
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  border: 1px solid var(--line); border-radius: var(--radius);
 }
-.tab { height: 48px; font-size: 17px; color: var(--text-dim); position: relative; }
+.tab { height: 48px; font-size: 16px; color: var(--text-dim); position: relative; letter-spacing: -.3px; }
 .tab.is-active { color: var(--text); font-weight: 700; }
 .tab.is-active::after {           /* 선택 탭 밑줄 */
-  content: ""; position: absolute; left: 25%; right: 25%; bottom: 6px;
+  content: ""; position: absolute; left: 28%; right: 28%; bottom: 6px;
   height: 3px; border-radius: 2px; background: var(--accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
 /* 3. 튜닝 칩 */
@@ -49,41 +69,61 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   height: 44px; border-radius: 22px; font-size: 15px;
   border: 1px solid var(--line); color: var(--text-dim);
 }
-.chip.is-active { border: 2px solid var(--accent); color: var(--text); font-weight: 700; }
+.chip.is-active {
+  border: 1.5px solid var(--accent); color: var(--text); font-weight: 700;
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent);
+}
 
 /* 4. 음 표시부 — 상태(data-state)에 따라 글자색만 바뀐다(움직임 아님) */
-.readout { text-align: center; padding-top: 2px; }
-.note-row { display: flex; justify-content: center; align-items: flex-start; gap: 6px; height: 92px; }
+.readout { text-align: center; }
+.note-row { display: flex; justify-content: center; align-items: center; height: 86px; }
 .note {
-  font-family: var(--font-num); font-weight: 700; font-size: 88px; line-height: 92px;
-  letter-spacing: -2px;
+  font-family: var(--font-num); font-weight: 800; font-size: 82px; line-height: 86px;
+  letter-spacing: -3px;
 }
-.note small { font-size: 40px; letter-spacing: 0; }
-.symbol { font-size: 34px; line-height: 50px; width: 34px; font-weight: 700; }
-.cents { font-family: var(--font-num); font-size: 32px; font-weight: 600; height: 40px; line-height: 40px; }
-.cents.is-msg { font-family: var(--font-ui); font-size: 22px; font-weight: 500; }
-.hz { display: flex; justify-content: center; gap: 16px; font-size: 13px; color: var(--text-dim); }
-.hz b { font-family: var(--font-num); font-weight: 500; color: var(--text); }
+.note small { font-size: 36px; font-weight: 700; letter-spacing: 0; margin-left: 4px; vertical-align: -2px; }
+
+/* 높낮이: 화살표 + 부호 있는 센트 (♯·♭은 음이름과 헷갈려서 쓰지 않음) */
+.tune-row { display: flex; justify-content: center; align-items: center; gap: 10px; height: 44px; }
+.dir { position: relative; width: 30px; height: 30px; flex: none; }
+.dir svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 120ms; }
+.dir svg path { fill: currentColor; }
+.dir .d-check path { fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.screen[data-state="sharp"] .dir .d-up,     /* 높음: 위 화살표 */
+.screen[data-state="flat"]  .dir .d-down,   /* 낮음: 아래 화살표 */
+.screen[data-state="tuned"] .dir .d-check { opacity: 1; }
+.cents { font-family: var(--font-num); font-size: 36px; font-weight: 700; line-height: 44px; min-width: 96px; letter-spacing: -1px; }
+.cents .u { font-size: 20px; font-weight: 600; margin-left: 2px; opacity: .7; }
+.cents.is-msg { font-family: var(--font-ui); font-size: 20px; font-weight: 500; letter-spacing: -.3px; min-width: 0; }
+.hint { height: 20px; font-size: 14px; color: var(--text-dim); letter-spacing: -.2px; }
+.hz { display: flex; justify-content: center; gap: 16px; font-size: 13px; color: var(--text-dim); margin-top: 2px; }
+.hz b { font-family: var(--font-num); font-weight: 600; color: var(--text); }
 .note, .cents, .hz b { font-variant-numeric: tabular-nums; }
 
-.screen[data-state="flat"]  :is(.note, .symbol, .cents) { color: var(--flat); }
-.screen[data-state="sharp"] :is(.note, .symbol, .cents) { color: var(--sharp); }
-.screen[data-state="near"]  :is(.note, .symbol, .cents),
-.screen[data-state="tuned"] :is(.note, .symbol, .cents) { color: var(--in-tune); }
+.screen[data-state="flat"]  :is(.note, .dir, .cents) { color: var(--flat); }
+.screen[data-state="sharp"] :is(.note, .dir, .cents) { color: var(--sharp); }
+.screen[data-state="near"]  :is(.note, .dir, .cents),
+.screen[data-state="tuned"] :is(.note, .dir, .cents) { color: var(--in-tune); }
+.screen[data-state="tuned"] .note { text-shadow: 0 0 28px color-mix(in srgb, var(--in-tune) 45%, transparent); }
 
 /* 7. 하단 조작줄 */
-.controls { display: flex; justify-content: space-between; gap: 12px; }
+.controls { display: flex; justify-content: space-between; gap: 12px; margin-top: auto; }
 .btn {
   height: 52px; min-width: 120px; padding: 0 22px; border-radius: 26px;
-  background: var(--surface); border: 1px solid var(--line); font-size: 17px;
+  border: 1px solid var(--line); font-size: 17px; letter-spacing: -.3px;
 }
-.btn.is-locked { border: 2px solid var(--accent); }
-.btn-accent { background: var(--accent); color: var(--bg); font-weight: 700; border: 0; }
+.btn.is-locked { border: 1.5px solid var(--accent); }
+.btn-accent {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, var(--text)), var(--accent) 55%);
+  color: var(--bg); font-weight: 700; border: 0;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 45%, transparent),
+              0 8px 22px -10px color-mix(in srgb, var(--accent) 80%, transparent);
+}
 
 /* 개발자 패널 */
 .dev {
-  margin-top: 4px; padding: 10px 12px; border-radius: 12px;
-  border: 1px dashed var(--line); background: var(--surface);
+  padding: 10px 12px; border-radius: 12px;
+  border: 1px dashed var(--line);
 }
 .dev-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-dim); }
 .dev-row strong { color: var(--text); font-weight: 600; }
@@ -92,7 +132,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .dev input[type="range"] { width: 100%; height: 40px; accent-color: var(--accent); }
 .btn-sm {
   min-width: 48px; height: 40px; border-radius: 10px; border: 1px solid var(--line);
-  font-family: var(--font-num); font-size: 14px;
+  font-family: var(--font-num); font-size: 14px; font-weight: 600;
 }
 .jitter { margin-left: auto; display: flex; align-items: center; gap: 6px; min-height: 40px; }
 

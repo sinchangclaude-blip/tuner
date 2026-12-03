@@ -2,7 +2,7 @@
 //
 // ★ 파일을 고치거나 추가하면 아래 VERSION 숫자를 꼭 올린다.
 //   숫자가 바뀌어야 휴대폰이 "새 버전이 나왔구나" 하고 새 파일을 다시 받는다.
-const VERSION = "tuner-v1.0.0";
+const VERSION = "tuner-v1.1.0";
 
 // 저장해 둘 파일 목록(새 파일을 만들면 여기에도 추가)
 const FILES = [
@@ -31,7 +31,11 @@ const FILES = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/icon-maskable-512.png",
-  "./icons/apple-touch-icon.png"
+  "./icons/apple-touch-icon.png",
+  "./css/wheel.css",
+  "./js/ui-wheel.js",
+  "./fonts/Pretendard-subset.woff2",
+  "./fonts/Manrope-Variable-latin.woff2"
 ];
 
 // ① 설치: 처음 방문(또는 VERSION이 바뀜) → 파일을 모두 내려받아 저장

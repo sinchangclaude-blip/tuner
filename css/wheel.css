@@ -1,0 +1,87 @@
+/* 크로매틱 전용: 12음 원판과 88건반
+   움직이는 것: 바늘 상자(transform 회전), 건반 점(transform 이동), 글자·빛(opacity) 뿐 */
+
+/* 크로매틱일 때만 보이고, 대신 바늘 게이지·헤드는 숨긴다 */
+.wheel, .keys { display: none; }
+.screen[data-mode="chromatic"] .wheel { display: grid; }
+.screen[data-mode="chromatic"] .keys { display: block; }
+.screen[data-mode="chromatic"] .gauge,
+.screen[data-mode="chromatic"] .head { display: none; }
+
+/* ── 원판 ── */
+.wheel { flex: 1; min-height: 0; place-items: center; }
+.wheel-box { position: relative; width: min(100%, 44vh); aspect-ratio: 1; }
+.wheel-svg, .wheel-needle svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+.w-bezel { fill: url(#wBezel); }                    /* 바깥 금속 테 */
+.w-bezel-line { fill: none; stroke: var(--line); stroke-width: 1.2; }
+.w-face { fill: url(#wFace); }                      /* 안쪽 어두운 판 */
+.w-tick { fill: var(--text-dim); }
+.w-tick-major { fill: var(--text); }
+.w-label { font: 700 25px var(--font-num); text-anchor: middle; dominant-baseline: central; letter-spacing: -.5px; }
+.w-label-dim { fill: color-mix(in srgb, var(--text) 52%, transparent); }
+/* 지금 음의 이름: 밝은 글자를 겹쳐 두고 opacity로 켠다. 색은 상태에 따라 */
+.w-label-lit { fill: var(--accent); opacity: 0; transition: opacity 160ms; }
+.w-label-lit.is-on { opacity: 1; }
+.screen[data-state="tuned"] .w-label-lit,
+.screen[data-state="near"] .w-label-lit { fill: var(--in-tune); }
+.screen[data-state="sharp"] .w-label-lit { fill: var(--sharp); }
+.screen[data-state="flat"] .w-label-lit { fill: var(--flat); }
+
+/* 바늘 상자: 원판 한가운데를 중심으로 돈다 */
+.wheel-needle { will-change: transform; transform-origin: 50% 50%; }
+.wn-body { fill: var(--text); }
+.wn-color { opacity: 0; transition: opacity 150ms; }
+.wn-flat { fill: var(--flat); } .wn-sharp { fill: var(--sharp); } .wn-ok { fill: var(--in-tune); }
+.screen[data-state="flat"]  .wn-flat,
+.screen[data-state="sharp"] .wn-sharp,
+.screen[data-state="near"]  .wn-ok,
+.screen[data-state="tuned"] .wn-ok { opacity: 1; }
+.wn-hub { fill: url(#wHub); stroke: color-mix(in srgb, var(--text) 25%, transparent); stroke-width: 1; }
+
+/* 가운데 숫자(검출 주파수) */
+.wheel-center {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, 34%);
+  display: flex; align-items: baseline; gap: 3px; pointer-events: none;
+}
+.wheel-center b { font: 700 22px var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+.wheel-center span { font-size: 12px; color: var(--text-dim); }
+.wheel-glow { top: 50%; }
+
+.screen[data-mode="chromatic"].is-quiet .wheel-needle,
+.screen[data-mode="chromatic"][data-state="idle"] .wheel-needle { opacity: .35; }
+.wheel-needle { transition: opacity 300ms; }
+
+/* ── 88건반 ── */
+.keys {
+  --white: 52;                       /* 흰 건반 개수 */
+  position: relative; height: 56px; border-radius: 8px; overflow: hidden;
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 18px -10px var(--bg);
+}
+.keys-white { display: flex; height: 100%; }
+.keys-white i {
+  flex: 1; border-right: 1px solid color-mix(in srgb, var(--bg) 30%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text) 82%, var(--bg)), var(--text) 70%);
+}
+.keys-white i.c { background: linear-gradient(180deg, color-mix(in srgb, var(--text) 78%, var(--bg)), color-mix(in srgb, var(--text) 92%, var(--accent)) 70%); }
+.keys-black { position: absolute; inset: 0 0 auto 0; height: 60%; }
+.keys-black i {
+  position: absolute; top: 0; height: 100%; width: calc(100% / var(--white) * .62);
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(180deg, var(--bg), color-mix(in srgb, var(--surface) 70%, var(--text)) 92%);
+}
+/* 지금 음 표시: 흰 건반 하나 폭의 상자를 transform으로 옮긴다 */
+.key-mark {
+  position: absolute; left: 0; bottom: 0; height: 100%;
+  width: calc(100% / var(--white));
+  will-change: transform; opacity: 0; transition: opacity 200ms;
+}
+.key-mark.is-on { opacity: 1; }
+.key-mark i {
+  position: absolute; left: 50%; bottom: 7px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 10px var(--accent);
+}
+.key-mark.is-black i { bottom: auto; top: 22px; }
+.screen[data-state="tuned"] .key-mark i,
+.screen[data-state="near"] .key-mark i { background: var(--in-tune); box-shadow: 0 0 10px var(--in-tune); }
