@@ -1,0 +1,41 @@
+/* 헤드 일러스트와 페그 상태
+   페그마다 '빛·주황 테두리·초록 테두리·체크' 층을 미리 겹쳐 두고 opacity로만 켜고 끈다. */
+.head { flex: 1; min-height: 140px; position: relative; }
+.head-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.head-body { fill: var(--surface); stroke: var(--line); stroke-width: 3; }
+.string    { stroke: var(--text); stroke-width: 2.5; opacity: .5; fill: none; }
+.nut       { fill: var(--text); opacity: .8; }
+
+.peg { cursor: pointer; }
+.peg-hit   { fill: transparent; }                   /* 손가락으로 누르는 넓은 영역 */
+.peg-metal { fill: var(--metal); }
+.peg-post  { fill: var(--text); opacity: .7; }
+.peg-glow  { fill: var(--accent); opacity: 0; transition: opacity 200ms; }
+.peg-okglow { fill: var(--in-tune); opacity: 0; transform: scale(.5);
+  transform-box: fill-box; transform-origin: center;
+  transition: opacity 400ms, transform 500ms ease-out; }   /* 페그 둘레로 초록 빛이 번짐 */
+.peg-sel   { fill: none; stroke: var(--accent);  stroke-width: 6; opacity: 0; transition: opacity 150ms; }
+.peg-ok    { fill: none; stroke: var(--in-tune); stroke-width: 6; opacity: 0; transition: opacity 150ms; }
+.peg-check {
+  opacity: 0; transform: scale(.4);
+  transform-box: fill-box; transform-origin: center;
+  transition: opacity 200ms, transform 300ms cubic-bezier(.3, 1.6, .5, 1); /* 톡 튀어나오는 느낌 */
+}
+.peg-check circle { fill: var(--in-tune); }
+.peg-check path   { fill: none; stroke: var(--bg); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.peg-label { fill: var(--text-dim); font: 700 60px var(--font-num); }  /* 화면에서 약 18px */
+
+/* 상태 클래스 */
+.peg.is-selected .peg-glow { opacity: .22; }
+.peg.is-selected .peg-sel  { opacity: 1; }
+.peg.is-selected .peg-label { fill: var(--text); }
+.peg.is-tuned .peg-ok      { opacity: 1; }
+.peg.is-tuned .peg-okglow  { opacity: .3; transform: scale(1); }
+.peg.is-tuned .peg-glow    { opacity: 0; }
+.peg.is-tuned .peg-check   { opacity: 1; transform: scale(1); }
+.peg.is-selected.is-tuned .peg-sel { opacity: 0; }  /* 맞으면 주황 대신 초록 테두리 */
+
+/* 줄 고정 표시: 페그 둘레 점선 고리 */
+.peg-lock { fill: none; stroke: var(--accent); stroke-width: 5; stroke-dasharray: 10 10; opacity: 0; transition: opacity 150ms; }
+.peg.is-locked .peg-lock { opacity: 1; }

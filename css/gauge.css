@@ -1,0 +1,43 @@
+/* 바늘 게이지
+   움직이는 것: 바늘(.needle)의 transform(회전), 빛(.glow·.band-lit·바늘 색 겹)의 opacity와 transform(크기) 뿐 */
+.gauge { position: relative; width: 100%; aspect-ratio: 1000 / 520; }  /* 그림 비율 고정 */
+.layer { position: absolute; inset: 0; }
+.gauge-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+.tick       { fill: var(--text-dim); }
+.tick-major { fill: var(--text); }
+.tick-label { fill: var(--text-dim); font: 500 30px var(--font-num); text-anchor: middle; }
+
+/* 가운데 ±3센트 초록 띠: 늘 보이는 흐린 띠 + 위에 겹친 밝은 띠(투명도로 켜고 끔) */
+.band     { fill: var(--in-tune); opacity: .28; }
+.band-lit { fill: var(--in-tune); }
+.band-wrap { opacity: 0; will-change: opacity; }
+
+/* 바늘 상자: 회전 중심 = 그림 좌표 (500, 470) = 가로 50%, 세로 470÷520 ≈ 90.385% */
+.needle {
+  transform-origin: 50% 90.385%;
+  will-change: transform;
+}
+.needle-base { fill: var(--text); }
+/* 상태 색 바늘 3개를 겹쳐 두고, 지금 상태의 것만 opacity 1로 보인다 */
+.needle-color { opacity: 0; transition: opacity 150ms; }
+.needle-flat  { fill: var(--flat); }
+.needle-sharp { fill: var(--sharp); }
+.needle-ok    { fill: var(--in-tune); }
+.screen[data-state="flat"]  .needle-flat,
+.screen[data-state="sharp"] .needle-sharp,
+.screen[data-state="near"]  .needle-ok,
+.screen[data-state="tuned"] .needle-ok { opacity: 1; }
+.pivot { fill: var(--accent); }
+
+/* 맞았을 때 퍼지는 초록 빛(원). 크기는 transform: scale, 흐려짐은 opacity */
+.glow {
+  position: absolute; left: 50%; top: 40%;
+  width: 360px; height: 360px; margin: -180px 0 0 -180px;
+  border-radius: 50%;
+  background: radial-gradient(circle,
+    color-mix(in srgb, var(--in-tune) 55%, transparent) 0%,
+    color-mix(in srgb, var(--in-tune) 18%, transparent) 40%, transparent 70%);
+  opacity: 0; transform: scale(.3);
+  pointer-events: none; will-change: transform, opacity;
+}

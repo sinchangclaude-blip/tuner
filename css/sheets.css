@@ -1,0 +1,75 @@
+/* 시작 화면(S0), 설정 시트(S4), 개발자 패널 보조, 소리 없음 흐림 */
+
+/* 시작 화면: 화면 전체를 덮는다 */
+.overlay {
+  position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
+  background: var(--bg); padding: 24px;
+}
+.overlay[hidden] { display: none; }
+.start-card { width: 100%; max-width: 360px; text-align: center; }
+.start-card h1 { font-size: 44px; letter-spacing: -1px; margin-bottom: 4px; }
+.start-card .sub { color: var(--text-dim); margin-bottom: 20px; }
+.start-card .last { color: var(--text-dim); font-size: 15px; margin-bottom: 16px; }
+.btn-big { width: 100%; height: 64px; font-size: 20px; border-radius: 32px; }
+.btn-big:disabled { opacity: .6; }
+.fine { margin-top: 16px; font-size: 14px; line-height: 1.6; color: var(--text-dim); }
+.error { margin-top: 16px; color: var(--sharp); font-size: 15px; line-height: 1.5; }
+.link-btn { margin-top: 18px; min-height: 48px; color: var(--text-dim); text-decoration: underline; font-size: 15px; }
+
+/* 설정 시트: 아래에서 올라온다(transform만 움직임) */
+.sheet-back { position: fixed; inset: 0; z-index: 30; background: var(--bg); opacity: .6; }
+.sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 31;
+  max-width: 480px; margin: 0 auto; padding: 8px 20px max(20px, env(safe-area-inset-bottom));
+  background: var(--surface); border: 1px solid var(--line); border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  animation: sheet-up 220ms ease-out;
+}
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.sheet-head h2 { font-size: 20px; }
+.set-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 60px; border-top: 1px solid var(--line); font-size: 17px;
+}
+.set-row small { display: block; font-size: 13px; color: var(--text-dim); }
+.set-row.quick { justify-content: flex-end; border-top: 0; min-height: 48px; gap: 8px; }
+.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper output { font-family: var(--font-num); font-size: 24px; font-weight: 700; min-width: 48px; text-align: center; }
+.stepper .unit { color: var(--text-dim); margin-left: -4px; }
+.stepper .btn-sm { font-size: 22px; }
+
+/* 켜기/끄기 스위치 */
+.switch {
+  appearance: none; width: 52px; height: 32px; border-radius: 16px; position: relative; flex: none;
+  background: var(--line); border: 1px solid var(--line); cursor: pointer;
+}
+.switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--text-dim); transition: transform 150ms;
+}
+.switch:checked { background: var(--accent); }
+.switch:checked::after { transform: translateX(20px); background: var(--bg); }
+
+/* 개발자 패널 보조 */
+.dev[hidden], #sliderBox[hidden] { display: none; }
+.dev-line { font-family: var(--font-num); font-size: 12px; color: var(--text-dim); padding: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg-btn { min-height: 40px; padding: 0 12px; font-size: 14px; color: var(--text-dim); }
+.seg-btn.is-active { background: var(--accent); color: var(--bg); font-weight: 700; }
+.btn-sm.wide { padding: 0 14px; font-family: var(--font-ui); }
+
+/* 소리 없음(SPEC 3.9): 흐리게. opacity만 바뀐다 */
+.readout, .gauge .needle, .strobe { transition: opacity 300ms; }
+.screen[data-state="idle"] .readout,
+.screen.is-quiet .readout { opacity: .45; }
+.screen[data-state="idle"] .gauge .needle,
+.screen.is-quiet .gauge .needle { opacity: .35; }
+.screen[data-state="idle"] .strobe,
+.screen.is-quiet .strobe { opacity: .4; }
+.screen[data-state="out"] :is(.note, .symbol, .cents) { color: var(--text); }
+
+/* 크로매틱: 헤드 대신 빈자리 */
+.screen[data-mode="chromatic"] .head { visibility: hidden; }
+.screen[data-mode="chromatic"] #autoBtn { visibility: hidden; }
+.chips:empty { display: none; }

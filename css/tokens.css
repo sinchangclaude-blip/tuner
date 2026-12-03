@@ -1,0 +1,20 @@
+/* 색과 글꼴 약속(시안 A · 브라스 스튜디오)
+   앱 전체의 색은 여기 있는 변수만 쓴다. 다른 파일에는 #색코드를 직접 쓰지 않는다. */
+:root {
+  --bg: #0B0C0E;       /* 전체 배경 */
+  --surface: #17191D;  /* 패널·버튼 배경 */
+  --text: #ECE8E1;     /* 기본 글자 */
+  --accent: #D9A441;   /* 포인트 색(황동). 선택·인식 중에만 */
+  --in-tune: #3DDC84;  /* 맞음 */
+  --sharp: #FF7A45;    /* 높음 */
+  --flat: #5AA9FF;     /* 낮음 */
+
+  /* 보조: 새 색을 만들지 않고 위 색의 투명도만 바꾼다 */
+  --text-dim: rgb(236 232 225 / 0.58);
+  --line: rgb(236 232 225 / 0.12);
+  --metal: color-mix(in srgb, var(--text) 38%, var(--bg)); /* 불투명 금속색 */
+
+  --radius: 16px;
+  --font-ui: "Pretendard", system-ui, -apple-system, "Noto Sans KR", sans-serif;
+  --font-num: "JetBrains Mono", "IBM Plex Mono", ui-monospace, "Roboto Mono", monospace;
+}

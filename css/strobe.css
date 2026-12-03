@@ -1,0 +1,20 @@
+/* 스트로브 띠
+   줄무늬 그림은 한 번만 그려 두고, 그 그림을 옆으로 미는(translateX) 것만 매 프레임 바꾼다. */
+.strobe {
+  --period: 24px;                 /* 줄무늬 한 칸(검은 칸+밝은 칸)의 폭. js/ui-strobe.js와 같아야 함 */
+  position: relative; height: 30px; overflow: hidden;
+  border-radius: 8px; border: 1px solid var(--line); background: var(--surface);
+}
+.strobe-track {
+  position: absolute; top: 0; bottom: 0; left: 0;
+  width: calc(100% + var(--period));      /* 한 칸만큼 더 길게: 밀어도 빈틈이 안 보이게 */
+  background: repeating-linear-gradient(90deg,
+    var(--metal) 0 12px, transparent 12px var(--period));
+  will-change: transform;
+}
+/* 맞으면 위에 초록 막을 살짝 덮는다(opacity만 바뀜) */
+.strobe-lit {
+  position: absolute; inset: 0; background: var(--in-tune);
+  opacity: 0; transition: opacity 150ms;
+}
+.screen[data-state="tuned"] .strobe-lit { opacity: .35; }
