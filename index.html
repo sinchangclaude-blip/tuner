@@ -165,6 +165,13 @@
       <button type="button" class="btn-sm" data-a4="440">440</button>
       <button type="button" class="btn-sm" data-a4="442">442</button>
     </div>
+    <div class="set-row"><span>바늘 반응<small>부드럽게 = 떨림을 줄여 읽기 쉽게</small></span>
+      <div class="seg" role="radiogroup" aria-label="바늘 반응">
+        <button type="button" class="seg-btn" data-resp="smooth">부드럽게</button>
+        <button type="button" class="seg-btn" data-resp="normal">보통</button>
+        <button type="button" class="seg-btn" data-resp="fast">빠르게</button>
+      </div>
+    </div>
     <label class="set-row"><span>맞으면 진동</span><input type="checkbox" class="switch" id="vibrateToggle" checked></label>
     <label class="set-row"><span>개발자 모드<small>입력 슬라이더·엔진 값·기록 복사</small></span><input type="checkbox" class="switch" id="devToggle"></label>
   </section>
@@ -174,6 +181,7 @@
   <script src="js/pitch-engine.js"></script>
   <script src="js/audio-input.js"></script>
   <script src="js/device.js"></script>
+  <script src="js/smoothing.js"></script>
   <script src="js/tune-judge.js"></script>
   <script src="js/ui-gauge.js"></script>
   <script src="js/ui-strobe.js"></script>

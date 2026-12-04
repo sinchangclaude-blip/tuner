@@ -43,9 +43,10 @@ window.Tuner = window.Tuner || {};
       this.vel = 0;                 // 지금 바늘이 도는 빠르기(도/초)
       // 강성 k: 용수철이 얼마나 세게 당기나. 클수록 빨리 따라간다.
       // 감쇠 c: 공기 저항 같은 브레이크. 클수록 덜 출렁인다.
-      // ζ(제타) = c / (2√k). 1이면 출렁임 없음, 0.65면 '한 번 살짝 넘었다가 자리 잡기'.
-      this.k = 170;
-      this.c = 2 * 0.65 * Math.sqrt(this.k); // ≈ 17.0
+      // ζ(제타) = c / (2√k). 1이면 출렁임 없음, 0.75면 '아주 살짝 넘었다가 자리 잡기'.
+      // (값 자체는 smoothing.js가 이미 차분하게 만들어 주므로, 바늘은 한 번 살짝만 넘치고 멈추게)
+      this.k = 120;
+      this.c = 2 * 0.75 * Math.sqrt(this.k); // ≈ 16.4
 
       this.glowT = -1; // 빛 퍼짐 진행 시간(초). -1이면 꺼져 있음
       this.reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;

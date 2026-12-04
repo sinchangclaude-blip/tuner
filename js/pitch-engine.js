@@ -20,7 +20,8 @@
   //
   // buf: 소리 조각, sr: 1초에 몇 개 샘플인지, minHz~maxHz: 찾을 범위, threshold: 문턱(작을수록 엄격)
   // work: 계산용 빈 배열(매번 새로 만들지 않으려고 밖에서 받아 씀)
-  function yin(buf, sr, minHz, maxHz, threshold, work) {
+  // fullScan = true면 골짜기를 찾은 뒤에도 끝(tauMax)까지 계산해 둔다(2배·3배 주기 후보를 비교하려고)
+  function yin(buf, sr, minHz, maxHz, threshold, work, fullScan = false) {
     const N = buf.length;
     const tauMin = Math.max(2, Math.floor(sr / maxHz));       // 가장 높은 음의 주기
     const tauMax = Math.min(Math.ceil(sr / minHz), Math.floor(N / 2)); // 가장 낮은 음의 주기
@@ -31,6 +32,7 @@
     let runningSum = 0;   // 지금까지 나온 차이들의 합(평균을 내려고)
     let found = -1;       // 찾은 주기(정수)
     let inValley = false; // 지금 '문턱 아래 골짜기' 안을 지나는 중인가
+    let valleyDone = false; // 첫 골짜기를 다 지나갔나
 
     for (let tau = 1; tau <= tauMax; tau++) {
       // ① 차이 함수: τ만큼 민 조각과의 차이를 제곱해서 모두 더한다
@@ -52,15 +54,16 @@
       //    (2주기, 3주기 밀어도 차이가 작아서, 가장 깊은 것을 고르면 한 옥타브 낮게 착각한다)
       //    그 골짜기 '안에서는' 가장 낮은 점을 바닥으로 고른다.
       //    (잡음이 있으면 골짜기 바닥이 울퉁불퉁해서, 처음 만난 작은 홈을 바닥으로 착각하기 쉽다)
-      if (tau >= tauMin) {
+      if (tau >= tauMin && !valleyDone) {
         if (dn[tau] < threshold) {
           if (tau === tauMin) return null; // 찾을 범위 시작부터 골짜기 = 범위보다 높은 음 → 모름
           // 바닥 고르기는 정규화 전 차이(d)로 한다. 정규화(dn)는 τ가 클수록 값을 살짝 기울여서
           // 잡음이 섞이면 바닥이 한 칸 밀릴 수 있기 때문
-          if (!inValley || d[tau] < d[found]) found = tau;
+          if (found < 0 || d[tau] < d[found]) found = tau;
           inValley = true;
         } else if (inValley) {
-          break;          // 골짜기를 빠져나옴 → 더 긴 τ는 계산할 필요 없음(계산 절약)
+          valleyDone = true;              // 첫 골짜기를 빠져나옴 → 이 골짜기로 확정
+          if (!fullScan) break;           // 더 긴 τ는 계산할 필요 없음(계산 절약)
         }
       }
     }
@@ -93,7 +96,8 @@
     return {
       freq: sr / period,                                     // 주파수 = 1초 ÷ 한 주기 시간
       confidence: Math.max(0, Math.min(1, 1 - dn[found])),   // 골짜기가 깊을수록 1에 가까움
-      confident
+      confident,
+      tau: found, tauMax, dnAt: (t) => Math.min(dn[t - 1] ?? 9, dn[t], dn[t + 1] ?? 9) // 후보 비교용
     };
   }
 
@@ -206,7 +210,8 @@
         medianSize: 5,         // 중앙값 필터 칸 수
         rangeCents: 600,       // 가장 낮은/높은 줄에서 이만큼 벗어나면 '범위 밖'
         octaveCents: 50,       // 2배·1/2배 '근처'로 볼 폭
-        switchFrames: 3        // 줄을 바꾸려면 연속 몇 번 가장 가까워야 하나
+        switchFrames: 3,       // 줄을 바꾸려면 연속 몇 번 가장 가까워야 하나
+        settleSec: 0.35        // 튕긴 직후 '안정 중'으로 보는 시간(초)
       };
       this.setMode(mode, tuning);
     }
@@ -227,6 +232,7 @@
       this.lowpass = this.factor > 1 ? makeLowpass(this.factor) : null;
       this.dsBuf = new Float32Array(this.frameSize);
       this.lpBuf = new Float32Array(this.frameSize);
+      this.preBuf = new Float32Array(this.frameSize);
       this.work = { d: new Float64Array(this.windowSize), dn: new Float64Array(this.windowSize) };
       this.updateRange(fixedMin, M.maxHz);
       this.lockString(null);
@@ -276,6 +282,12 @@
       this.lastDb = db; // 화면의 입력 레벨 막대용
       if (db < this.opts.silenceDb) return this.hold(timeSec, db);
 
+      // 새로 튕긴 순간 찾기: 소리가 '느리게 따라가는 평균'보다 9dB 넘게 갑자기 커지면 = 튕김
+      // 줄은 튕긴 직후 크게 떨려서 실제로 몇 센트 높게 운다(장력이 잠깐 커짐).
+      // 그래서 튕긴 뒤 settleSec(0.35초) 동안은 '안정 중'으로 표시하고 맞음 판정에서 뺀다.
+      if (this.slowDb === undefined || db - this.slowDb > 9 || this.silentSince !== null) this.onsetAt = timeSec;
+      this.slowDb = this.slowDb === undefined ? db : this.slowDb + (db - this.slowDb) * 0.08;
+
       // ①-1 막 튕긴 순간: 조각 앞쪽은 아직 조용하고 뒤쪽만 소리가 있다(끝 1/4이 앞 1/4의 2배 넘음).
       //      반쯤 빈 조각으로 재면 음이 크게 틀리므로(실험에서 +27센트) 한두 프레임 기다린다.
       {
@@ -302,9 +314,42 @@
         sr = this.sampleRate / this.factor;
       }
 
-      // ③ YIN으로 주파수 찾기. 자신 없으면 '소리 없음'처럼 마지막 값 유지(기록은 지우지 않음)
-      const y = yin(buf, sr, this.minHz, this.maxHz, this.opts.yinThreshold, this.work);
-      if (!y || !y.confident) return this.hold(timeSec, db, false);
+      // ②-2 베이스·콘트라베이스: 가장 높은 줄의 3배 위 소리는 걸러 낸다.
+      //      베이스 줄의 높은 배음은 정수배에서 많이 벗어나(비조화성) '반복 모양'을 흐트러뜨리고,
+      //      휴대폰 마이크는 41Hz 기음을 거의 못 받아서 높은 배음이 소리를 지배하기 쉽다.
+      //      낮은 배음(2~6배)만 남기면 기음이 약해도 반복 주기(= 기음의 주기)가 또렷해진다.
+      if (this.factor > 1 && this.strings) {
+        const fcPre = Math.min(3 * Math.max(...this.targets), sr * 0.4);
+        const lp = lowpass2(buf, this.preBuf, fcPre, sr);
+        buf = lp.subarray(Math.min(200, lp.length >> 3));   // 필터가 막 켜진 앞부분은 버림
+      }
+
+      // ③ YIN으로 주파수 찾기
+      //    줄이 있는 모드는 끝까지 계산해 두고(아래 ③-1에서 2배·3배 주기 후보를 비교), 문턱을 조금 너그럽게
+      const strung = !!this.strings;
+      const y = yin(buf, sr, this.minHz, this.maxHz, strung ? 0.2 : this.opts.yinThreshold, this.work, strung);
+      if (!y) return this.hold(timeSec, db, false);
+
+      // ③-1 '기음이 약한' 소리 바로잡기(줄이 있는 모드)
+      //    휴대폰 마이크가 저음을 못 받으면, YIN이 기음 대신 2배·3배 소리의 주기를 고를 수 있다
+      //    (베이스 E1=41Hz를 82Hz로 → 'D현 +200센트' 같은 엉뚱한 음).
+      //    그래서 주기의 2배·3배(= 주파수 ½·⅓)도 후보로 두고,
+      //    '그 후보가 줄 음과 잘 맞고(100센트 안) + 원래 값은 어느 줄과도 멀며(150센트 밖)
+      //     + 반복 정도도 비슷할 때'만 후보로 바꾼다.
+      if (strung && y.tau) {
+        const dist = (f) => Math.min(...this.targets.map((t) => Math.abs(NM.centsBetween(f, t))));
+        let pick = { k: 1, f: y.freq, dn: y.dnAt(y.tau), dist: dist(y.freq) };
+        for (const k of [2, 3]) {
+          const tk = Math.round(y.tau * k);
+          if (tk + 1 > y.tauMax) break;
+          const dnk = y.dnAt(tk), fk = y.freq / k, dk = dist(fk);
+          if (dk < 100 && pick.dist > 150 && dnk <= pick.dn + 0.12) pick = { k, f: fk, dn: dnk, dist: dk };
+        }
+        if (pick.k > 1) { y.freq = pick.f; y.confidence = Math.max(0, 1 - pick.dn); }
+        // 문턱 아래 골짜기는 없었지만(자신 없음) 반복이 꽤 뚜렷하고 줄 음 가까이면 받아들인다
+        if (!y.confident && pick.dn < 0.35 && dist(y.freq) < 100) y.confident = true;
+      }
+      if (!y.confident) return this.hold(timeSec, db, false);
 
       // ③-2 기음만 남겨 정밀 보정(위 2-2 설명). 실패하면 1차 값을 그대로 쓴다
       // 긴 조각 준비(베이스는 이미 8192라 그대로). 단, 막 튕긴 순간이라 긴 조각 앞쪽이 조용하면
@@ -314,15 +359,24 @@
         const q4 = input.length >> 2;
         if (rms(input.subarray(0, q4)) > 0.5 * rms(input.subarray(input.length - q4))) longBuf = input;
       }
-      const fc = Math.min(y.freq * 1.5, sr * 0.45);
-      // 필터는 켜진 직후 잠깐 출렁이므로(필터 진동 4번쯤) 그 앞부분은 버리고 잰다.
-      // 버리고 남은 길이가 두 주기보다 짧으면 보정을 건너뛴다
+      // 거를 높이(fc): 기본은 기음의 1.5배(기음만 남김).
+      // 휴대폰 마이크가 저음을 못 받아 기음이 거의 없으면, 걸러 낸 소리가 텅 비어 잴 수가 없다.
+      // 그럴 땐 2.5배(기음+2배음)로 넓히고, 그래도 비면 보정을 건너뛴다(1차 값 사용).
       const period1 = sr / y.freq;
-      const skip = Math.round((4 * sr) / fc);
-      if (longBuf.length - skip - period1 * 1.15 >= period1 * 2) {
-        const p2 = refine(lowpass2(longBuf, this.lpBuf, fc, sr), sr, period1, skip);
-        if (p2) y.freq = sr / p2;
+      const f1 = y.freq; let p2 = null, used = 0;
+      const whole = rms(longBuf);
+      for (const mult of [1.5, 2.5]) {
+        const fc = Math.min(y.freq * mult, sr * 0.45);
+        const skip = Math.round((4 * sr) / fc);   // 필터가 켜진 직후 출렁이는 앞부분(필터 진동 4번쯤)은 버림
+        if (longBuf.length - skip - period1 * 1.15 < period1 * 2) break;   // 남은 길이가 두 주기보다 짧으면 포기
+        const lp = lowpass2(longBuf, this.lpBuf, fc, sr);
+        if (rms(lp.subarray(skip)) < 0.04 * whole) continue;              // 기음이 너무 약함(잡음 수준) → 더 넓게
+        p2 = refine(lp, sr, period1, skip);
+        used = mult;
+        break;
       }
+      if (p2) y.freq = sr / p2;
+      if (this.debug) this.dbg = { f1, f2: p2 ? sr / p2 : null, ratio: used };
 
       // 소리가 0.3초 넘게 끊겼다가 다시 났으면 = 새로 튕김 → 옛 기록을 지우고 새로 시작
       if (this.lastVoiced >= 0 && timeSec - this.lastVoiced > 0.3) { this.history = []; this.jumpCount = 0; }
@@ -366,6 +420,7 @@
       const out = this.describe(freq, y.confidence, db);
       if (!out) return this.last;
       this.silentSince = null;
+      out.settling = timeSec - (this.onsetAt ?? -9) < this.opts.settleSec;   // 튕긴 직후 안정 중인가
       this.last = out;
       return this.last;
     }

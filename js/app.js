@@ -17,7 +17,7 @@
   const KEY = "tuner.v1.settings";
   const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
   const settings = Object.assign({
-    a4: 440, vibrate: true, dev: false, mode: "guitar",
+    a4: 440, vibrate: true, dev: false, mode: "guitar", response: "smooth",
     tunings: { guitar: "standard", bass: "four", strings: "violin" }
   }, saved);
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch (e) { /* 저장 못 해도 괜찮음 */ } };
@@ -36,6 +36,9 @@
   const screen = $("screen");
   const input = new Tuner.AudioInput();
   const judge = new Tuner.TuneJudge();
+  // 바늘 평활기: 작은 떨림은 무시하고 큰 변화만 빨리 따라간다(smoothing.js)
+  const smoother = new Tuner.CentsSmoother(settings.response);
+  let smoothKey = null;   // 같은 줄·같은 음일 때만 이어서 평활(바뀌면 새로 시작)
   const gauge = new Tuner.Gauge($("gaugeSvg"), $("glow"), $("needleWrap"), $("bandWrap"));
   const strobe = new Tuner.Strobe($("strobeTrack"));
   const head = new Tuner.Headstock($("headSvg"), onPegTap);
@@ -75,7 +78,7 @@
     // 현악기는 보통 A현부터 맞추므로 A현을 미리 선택해 둔다(SPEC 3.5). 나머지는 소리가 들어오면 정한다
     state.sel = strs ? (mode === "strings" ? Math.max(0, strs.findIndex((s) => s.name[0] === "A")) : 0) : null;
     head.setSelected(state.sel);
-    judge.reset();
+    judge.reset(); smoother.reset(); smoothKey = null;
     if (engine) engine.setMode(mode, tuningId());
     updateAutoBtn();
     lastText = {};
@@ -106,7 +109,7 @@
       state.sel = idx;
     }
     head.setSelected(state.sel);
-    judge.reset();
+    judge.reset(); smoother.reset(); smoothKey = null;
     updateAutoBtn();
     lastText = {};
   }
@@ -179,13 +182,22 @@
     $("a4Value").textContent = settings.a4;
     $("refHz").textContent = settings.a4;
     if (engine) engine.setA4(settings.a4);
-    judge.reset(); lastText = {};
+    judge.reset(); smoother.reset(); smoothKey = null; lastText = {};
     save();
   }
   $("a4Minus").addEventListener("click", () => setA4(settings.a4 - 1));
   $("a4Plus").addEventListener("click", () => setA4(settings.a4 + 1));
   document.querySelectorAll("[data-a4]").forEach((b) => b.addEventListener("click", () => setA4(+b.dataset.a4)));
   $("vibrateToggle").addEventListener("change", (e) => { settings.vibrate = e.target.checked; save(); });
+  // 바늘 반응 속도(부드럽게/보통/빠르게)
+  function applyResponse() {
+    smoother.setPreset(settings.response);
+    document.querySelectorAll("[data-resp]").forEach((b) => b.classList.toggle("is-active", b.dataset.resp === settings.response));
+  }
+  document.querySelectorAll("[data-resp]").forEach((b) => b.addEventListener("click", () => {
+    settings.response = b.dataset.resp; applyResponse(); save();
+  }));
+  applyResponse();
 
   // 개발자 모드: 켜야만 개발자 패널(슬라이더 등)이 보인다
   function applyDev() {
@@ -202,12 +214,12 @@
       return;
     }
     state.input = kind;
-    document.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("is-active", b.dataset.input === kind));
+    document.querySelectorAll(".seg-btn[data-input]").forEach((b) => b.classList.toggle("is-active", b.dataset.input === kind));
     $("sliderBox").hidden = kind !== "slider";
     if (kind === "slider" && state.sel === null) { state.sel = 0; head.setSelected(0); }
     judge.reset(); lastText = {};
   }
-  document.querySelectorAll(".seg-btn").forEach((b) => b.addEventListener("click", () => setInput(b.dataset.input)));
+  document.querySelectorAll(".seg-btn[data-input]").forEach((b) => b.addEventListener("click", () => setInput(b.dataset.input)));
 
   // 슬라이더
   const fmt = (v, digits) => (v < 0 ? "−" : v > 0 ? "+" : "") + Math.abs(v).toFixed(digits);
@@ -324,6 +336,15 @@
         lastAnalysis = now;
         state.result = engine.process(input.read(engine.frameSize), t);
         logResult(t, state.result);
+        // 새 결과가 왔을 때만 평활기에 넣는다(화면이 120Hz여도 분석은 60Hz)
+        const r = state.result;
+        if (r && !r.silent) {
+          const key = r.string ? "s" + r.string.index : "m" + r.midi;
+          if (key !== smoothKey) { smoother.reset(); smoothKey = key; }
+          state.smoothCents = smoother.update(r.cents, t);
+        } else if (r && r.silent && r.silentSec > 0.3) {
+          smoother.reset(); smoothKey = null;
+        }
       }
       drawLevel(engine.lastDb);
       view = micView(state.result);
@@ -333,7 +354,10 @@
 
     // 2) 맞음 판정 — 소리가 있을 때만. 소리가 끊기면 판정 시간을 0으로(SPEC 3.9)
     let j = { tuned: false, justTuned: false, progress: 0 };
-    if (view.kind === "sound") {
+    if (view.kind === "sound" && view.settling) {
+      // 튕긴 직후(0.35초)는 줄이 실제로 조금 높게 울리므로 맞음 판정 시간을 세지 않는다
+      j = { tuned: false, justTuned: false, progress: 0 };
+    } else if (view.kind === "sound") {
       j = judge.update(view.cents, dt);
       if (j.justTuned) {
         head.setTuned(state.sel, true);                                   // 페그에 체크 ✓
@@ -417,9 +441,14 @@
     if (!r) return { kind: "idle" };
     const note = r.string ? r.string.name : `${r.note.replace("#", "♯")}${r.octave}`;
     const target = r.string ? r.string.targetHz : NoteMath.midiToHz(r.midi, settings.a4);
+    // 화면에는 평활한 센트를 쓴다(바늘·글자·맞음 판정 모두 같은 값 → 서로 어긋나지 않음)
+    const cents = state.smoothCents !== undefined && smoothKey !== null ? state.smoothCents : r.cents;
     const base = {
-      cents: r.cents, note, hz: r.freq, target, sel: r.string ? r.string.index : undefined,
-      midi: NoteMath.hzToMidi(r.freq, settings.a4)  // 소수점까지의 음 번호(원판·건반용)
+      cents, note, target, sel: r.string ? r.string.index : undefined,
+      hz: NoteMath.shiftByCents(target, cents),
+      // 소수점까지의 음 번호(원판·건반용): 크로매틱은 가장 가까운 음 + 평활한 센트
+      midi: r.string ? NoteMath.hzToMidi(r.freq, settings.a4) : r.midi + cents / 100,
+      settling: !!r.settling
     };
     if (r.silent) return Object.assign(base, { kind: "quiet", silentSec: r.silentSec });
     if (r.outOfRange) return Object.assign(base, { kind: "out" });
@@ -442,7 +471,7 @@
     } else {
       setNote(view.note);
       setCents(view.cents, s === "tuned");
-      setText("hint", hintFor(s));
+      setText("hint", view.settling ? "튕긴 직후라 살짝 높게 들려요 · 잠시만요" : hintFor(s));
     }
     setText("hzNow", view.hz.toFixed(1));
     setText("hzTarget", view.target.toFixed(2));
