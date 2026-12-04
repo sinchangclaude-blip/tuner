@@ -2,7 +2,7 @@
 //
 // ★ 파일을 고치거나 추가하면 아래 VERSION 숫자를 꼭 올린다.
 //   숫자가 바뀌어야 휴대폰이 "새 버전이 나왔구나" 하고 새 파일을 다시 받는다.
-const VERSION = "tuner-v1.2.0";
+const VERSION = "tuner-v1.3.0";
 
 // 저장해 둘 파일 목록(새 파일을 만들면 여기에도 추가)
 const FILES = [
@@ -35,6 +35,7 @@ const FILES = [
   "./css/wheel.css",
   "./js/ui-wheel.js",
   "./js/smoothing.js",
+  "./js/partials.js",
   "./fonts/Pretendard-subset.woff2",
   "./fonts/Manrope-Variable-latin.woff2"
 ];

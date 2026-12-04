@@ -246,7 +246,8 @@
     const line = r
       ? `t=${t.toFixed(3)} f=${r.freq.toFixed(3)} ${r.note}${r.octave}` +
         `${r.string ? " " + r.string.no + "번" : ""} ${fmt(r.cents, 2)}¢ 신뢰=${r.confidence.toFixed(3)} ` +
-        `레벨=${engine.lastDb.toFixed(1)}dB ${flags}`
+        `레벨=${engine.lastDb.toFixed(1)}dB ` +
+        (engine.lastPartials ? `배음=${engine.lastPartials.n} B=${engine.lastPartials.B.toExponential(2)} ` : "") + flags
       : `t=${t.toFixed(3)} 레벨=${engine.lastDb ? engine.lastDb.toFixed(1) : "—"}dB ${flags}`;
     log(line);
     if (settings.dev && t - consoleTime > 0.25) { consoleTime = t; console.log("[tuner]", line); }
@@ -415,7 +416,9 @@
     const lv = engine.lastDb !== undefined ? engine.lastDb.toFixed(0) + "dB" : "—";
     if (!r) return `엔진: 소리 기다림 · 레벨 ${lv}`;
     const flags = [r.silent && "소리없음", r.held && "유지", r.outOfRange && "범위밖", state.locked !== null && "고정"].filter(Boolean).join(" ");
-    return `${r.freq.toFixed(2)}Hz · 신뢰 ${r.confidence.toFixed(2)} · ${lv} · 창 ${engine.windowSize}/${engine.frameSize} ${flags}`;
+    const pa = engine.lastPartials;
+    const harm = pa ? `배음 ${pa.n}개 · B ${(pa.B * 1e4).toFixed(2)}e-4` : "배음 —";
+    return `${r.freq.toFixed(2)}Hz · ${harm} · 신뢰 ${r.confidence.toFixed(2)} · ${lv} ${flags}`;
   }
 
   // 슬라이더 입력 → view

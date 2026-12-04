@@ -3,7 +3,7 @@
 global.window = global;
 const path = require("path");
 const J = (f) => require(path.join(__dirname, "..", "js", f));
-J("note-math.js"); J("tunings.js"); J("pitch-engine.js");
+J("note-math.js"); J("tunings.js"); J("partials.js"); J("pitch-engine.js");
 try { J("smoothing.js"); } catch (e) {}
 const sr = 48000;
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -56,25 +56,25 @@ function scene(name) {
     partial(d, 330 * Math.pow(2, 3 / 1200), 0.012, 0.35, 0.5);
     partial(d, 493.9 * Math.pow(2, -4 / 1200), 0.008, 0.35, 0.5);
     phoneMic(d, { hp: 90 });
-    return { d, mode: "guitar", tuning: "standard", truth: 82.41 * Math.sqrt(1 + 0.00012), string: 0 };
+    return { d, mode: "guitar", tuning: "standard", truth: 82.41 * Math.sqrt(1 + 0.00012), string: 0, glide: 14, decay: 0.9 };
   }
   if (name === "bassE1") {
     string(d, 41.20, { B: 0.0003, glide: 10, decay: 0.7, amp: 0.4, pluckPos: 0.12 });
     partial(d, 165 * Math.pow(2, 2 / 1200), 0.015, 0.35, 0.4);   // A줄 3배음 공명(E1 4배음 164.8Hz와 맥놀이)
     phoneMic(d, { hp: 150 });                                     // 휴대폰 마이크: 41Hz는 거의 안 들림
-    return { d, mode: "bass", tuning: "four", truth: 41.20 * Math.sqrt(1 + 0.0003), string: 0 };
+    return { d, mode: "bass", tuning: "four", truth: 41.20 * Math.sqrt(1 + 0.0003), string: 0, glide: 10, decay: 0.7 };
   }
   if (name === "bassE1x") {                                      // 변형 시험용(global.__bassOpts)
     const o = global.__bassOpts || {};
     string(d, 41.20, { B: 0.0003, glide: 10, decay: 0.7, amp: o.lvl || 0.4, pluckPos: o.pp || 0.12 });
     partial(d, 165 * Math.pow(2, 2 / 1200), 0.015, 0.35, 0.4);
     phoneMic(d, { hp: o.hp || 150 });
-    return { d, mode: "bass", tuning: "four", truth: 41.20 * Math.sqrt(1 + 0.0003), string: 0 };
+    return { d, mode: "bass", tuning: "four", truth: 41.20 * Math.sqrt(1 + 0.0003), string: 0, glide: 10, decay: 0.7 };
   }
   if (name === "bassA1") {
     string(d, 55.0, { B: 0.0003, glide: 10, decay: 0.7, amp: 0.4, pluckPos: 0.12 });
     phoneMic(d, { hp: 150 });
-    return { d, mode: "bass", tuning: "four", truth: 55 * Math.sqrt(1 + 0.0003), string: 1 };
+    return { d, mode: "bass", tuning: "four", truth: 55 * Math.sqrt(1 + 0.0003), string: 1, glide: 10, decay: 0.7 };
   }
   if (name === "pianoA4") {                                       // 디지털 피아노: 안정된 소리
     string(d, 440, { B: 0, glide: 0, decay: 0.5, amp: 0.3 });
@@ -84,7 +84,8 @@ function scene(name) {
 }
 
 // 엔진(+화면 평활기) 채점
-function run(name, { smooth = true, verbose = false } = {}) {
+function run(name, opts = {}) {
+  const { smooth = true, verbose = false } = opts;
   const sc = scene(name);
   const eng = new Tuner.PitchEngine({ sampleRate: sr, mode: sc.mode, tuning: sc.tuning });
   const sm = Tuner.CentsSmoother && smooth ? new Tuner.CentsSmoother() : null;
@@ -97,7 +98,10 @@ function run(name, { smooth = true, verbose = false } = {}) {
     const ts = t - 0.3;
     const okString = sc.string === null || (r.string && r.string.index === sc.string);
     if (!okString) { wrong.push(ts.toFixed(2) + ":" + (r.string ? r.string.name : "?") + Math.round(r.cents)); continue; }
-    const cents = 1200 * Math.log2(r.freq / sc.truth);       // 진짜 기음 대비 오차
+    // 그 순간의 진짜 음(튕긴 직후 높아지는 만큼 포함). 분석 창 가운데 시각 기준
+    const tc = (end - eng.frameSize / 2) / sr - 0.3, env = Math.exp(-(sc.decay || 0) * Math.max(0, tc));
+    const inst = sc.truth * Math.pow(2, (sc.glide || 0) * env * env / 1200);
+    const cents = 1200 * Math.log2(r.freq / (opts.instant ? inst : sc.truth));
     const disp = sm ? sm.update(cents, t) : cents;
     if (r.settling) continue;                                   // 튕긴 직후 '안정 중' 구간은 채점에서 뺌
     if (first.t === null && Math.abs(disp) < 3) first.t = ts;
@@ -113,5 +117,5 @@ function run(name, { smooth = true, verbose = false } = {}) {
 }
 module.exports = { run, scene };
 if (require.main === module) {
-  for (const n of ["pianoA4", "guitarE2", "bassE1", "bassA1"]) console.log(JSON.stringify(run(n, { smooth: process.argv[2] !== "raw" })));
+  for (const n of ["pianoA4", "guitarE2", "bassE1", "bassA1"]) console.log(JSON.stringify(run(n, { smooth: process.argv[2] !== "raw", instant: process.argv.includes("inst") })));
 }

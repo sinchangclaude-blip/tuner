@@ -233,6 +233,7 @@
       this.dsBuf = new Float32Array(this.frameSize);
       this.lpBuf = new Float32Array(this.frameSize);
       this.preBuf = new Float32Array(this.frameSize);
+      this.partials = this.partials || new T.Partials();
       this.work = { d: new Float64Array(this.windowSize), dn: new Float64Array(this.windowSize) };
       this.updateRange(fixedMin, M.maxHz);
       this.lockString(null);
@@ -256,6 +257,13 @@
         this.minHz = fixedMin || 50;
         this.maxHz = fixedMax || 2100;
       }
+    }
+
+    // 가장 가까운 줄 번호(센트 거리)
+    nearestString(f) {
+      let best = 0, bd = Infinity;
+      this.targets.forEach((t, i) => { const d = Math.abs(NM.centsBetween(f, t)); if (d < bd) { bd = d; best = i; } });
+      return best;
     }
 
     // 페그를 눌러 줄을 고정(index) / 풀기(null)
@@ -285,7 +293,9 @@
       // 새로 튕긴 순간 찾기: 소리가 '느리게 따라가는 평균'보다 9dB 넘게 갑자기 커지면 = 튕김
       // 줄은 튕긴 직후 크게 떨려서 실제로 몇 센트 높게 운다(장력이 잠깐 커짐).
       // 그래서 튕긴 뒤 settleSec(0.35초) 동안은 '안정 중'으로 표시하고 맞음 판정에서 뺀다.
-      if (this.slowDb === undefined || db - this.slowDb > 9 || this.silentSince !== null) this.onsetAt = timeSec;
+      // (정말 조용했다가 다시 소리가 난 경우도 새로 튕김. '자신 없는 프레임' 하나로는 튕김으로 보지 않음)
+      if (this.slowDb === undefined || db - this.slowDb > 9 || this.wasSilent) this.onsetAt = timeSec;
+      this.wasSilent = false;
       this.slowDb = this.slowDb === undefined ? db : this.slowDb + (db - this.slowDb) * 0.08;
 
       // ①-1 막 튕긴 순간: 조각 앞쪽은 아직 조용하고 뒤쪽만 소리가 있다(끝 1/4이 앞 1/4의 2배 넘음).
@@ -318,6 +328,7 @@
       //      베이스 줄의 높은 배음은 정수배에서 많이 벗어나(비조화성) '반복 모양'을 흐트러뜨리고,
       //      휴대폰 마이크는 41Hz 기음을 거의 못 받아서 높은 배음이 소리를 지배하기 쉽다.
       //      낮은 배음(2~6배)만 남기면 기음이 약해도 반복 주기(= 기음의 주기)가 또렷해진다.
+      const dsRaw = buf;   // 거르기 전 소리(배음 분석용으로 따로 둠)
       if (this.factor > 1 && this.strings) {
         const fcPre = Math.min(3 * Math.max(...this.targets), sr * 0.4);
         const lp = lowpass2(buf, this.preBuf, fcPre, sr);
@@ -359,13 +370,28 @@
         const q4 = input.length >> 2;
         if (rms(input.subarray(0, q4)) > 0.5 * rms(input.subarray(input.length - q4))) longBuf = input;
       }
-      // 거를 높이(fc): 기본은 기음의 1.5배(기음만 남김).
+      // ③-3 ★ 배음 구조로 진짜 기음 계산(partials.js)
+      //      여러 배음을 fₖ = k·f₀·√(1+Bk²) 에 맞춰 기음을 구한다 → 기음이 약해도, 줄이 뻣뻣해도 정확.
+      //      배음을 3개 이상 찾았고, 1차 값과 40센트 안으로 비슷할 때만 쓴다(엉뚱한 값 방지).
+      const pbuf = this.factor > 1 ? dsRaw : longBuf;
+      // B는 '악기·튜닝·줄 음'마다 따로 기억한다(바이올린 G현과 첼로 C현이 섞이지 않게)
+      const pkey = this.strings
+        ? `${this.mode}:${this.tuning}:${this.strings[this.nearestString(y.freq)].midi}`
+        : `chromatic:${Math.round(NM.hzToMidi(y.freq, this.a4))}`;
+      const pa = this.partials.analyze(pbuf, sr, y.freq, pkey);
+      this.lastPartials = pa;
+      if (pa && pa.n >= 3 && Math.abs(NM.centsBetween(pa.f1, y.freq)) < 40) {
+        y.freq = pa.f1;
+        y.byPartials = true;
+      }
+
+      // (배음 계산이 안 될 때의 예비) 거를 높이(fc): 기본은 기음의 1.5배(기음만 남김).
       // 휴대폰 마이크가 저음을 못 받아 기음이 거의 없으면, 걸러 낸 소리가 텅 비어 잴 수가 없다.
       // 그럴 땐 2.5배(기음+2배음)로 넓히고, 그래도 비면 보정을 건너뛴다(1차 값 사용).
       const period1 = sr / y.freq;
       const f1 = y.freq; let p2 = null, used = 0;
       const whole = rms(longBuf);
-      for (const mult of [1.5, 2.5]) {
+      for (const mult of (y.byPartials ? [] : [1.5, 2.5])) {
         const fc = Math.min(y.freq * mult, sr * 0.45);
         const skip = Math.round((4 * sr) / fc);   // 필터가 켜진 직후 출렁이는 앞부분(필터 진동 4번쯤)은 버림
         if (longBuf.length - skip - period1 * 1.15 < period1 * 2) break;   // 남은 길이가 두 주기보다 짧으면 포기
@@ -430,7 +456,7 @@
     //        바로 다음의 옥타브 착오 값을 막을 기준이 사라지기 때문
     hold(timeSec, db, clear = true) {
       if (this.silentSince === null) this.silentSince = timeSec;
-      if (clear) { this.history = []; this.jumpCount = 0; }
+      if (clear) { this.history = []; this.jumpCount = 0; this.wasSilent = true; }
       if (!this.last) return null;
       return Object.assign({}, this.last, {
         silent: true,
